@@ -13,3 +13,12 @@ DATABASES = {
         "PORT": os.environ.get("DTA_PORT", "3306"),
     }
 }
+
+DATABASE_ROUTERS = ["django_tenant_alias.router.TenantRouter"]
+if os.environ.get("DTA_ADMIN_USER"):
+    TENANT_ALIAS_ADMIN_ALIAS = "provisioner"
+    DATABASES["provisioner"] = {
+        **DATABASES["default"],
+        "USER": os.environ["DTA_ADMIN_USER"],
+        "PASSWORD": os.environ["DTA_ADMIN_PASSWORD"],
+    }

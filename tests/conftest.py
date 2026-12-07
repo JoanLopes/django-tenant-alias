@@ -19,6 +19,8 @@ def environment():
     ) as db, db.cursor() as cursor:
         cursor.execute(f"CREATE DATABASE `{catalog}`")
     os.environ.update(DJANGO_SETTINGS_MODULE="example_project.settings", DTA_DATABASE=catalog)
+    os.environ.setdefault("DTA_ADMIN_USER", os.environ["DTA_USER"])
+    os.environ.setdefault("DTA_ADMIN_PASSWORD", os.environ["DTA_PASSWORD"])
     django.setup()
 
 
