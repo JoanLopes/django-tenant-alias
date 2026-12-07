@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "django-tenant-alias"
+version = "0.1.0.dev0"
+description = "Route Django ORM operations to a dedicated database alias per tenant."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["Django>=5.2,<5.3", "mysql-connector-python>=8.4"]
+
+[project.optional-dependencies]
+drf = ["djangorestframework>=3.15"]
+test = ["pytest", "build", "djangorestframework>=3.15"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/django_tenant_alias"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

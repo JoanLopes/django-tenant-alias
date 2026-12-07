@@ -1,0 +1,27 @@
+name: Tests
+on: [push, pull_request]
+jobs:
+  mysql:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: local-test
+          MYSQL_ROOT_HOST: "%"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s --health-timeout=3s --health-retries=30
+    env:
+      DTA_USER: root
+      DTA_PASSWORD: local-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[test]' Django==5.2.16 mysql-connector-python==8.4.0 djangorestframework==3.15.2
+      - run: python -m pytest
+      - run: python -m build

@@ -1,0 +1,8 @@
+.venv/
+.pilot.env
+__pycache__/
+*.py[cod]
+dist/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
