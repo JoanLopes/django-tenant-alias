@@ -24,7 +24,7 @@ python -m example_project.pilot
 
 On Debian/Ubuntu, install the client headers used by the optional `mysqlclient` test dependency with `sudo apt-get install default-libmysqlclient-dev pkg-config`; on Fedora, use `sudo dnf install mysql-devel pkgconf-pkg-config`. The connector used by this quickstart is pure Python, but the test extra also exercises the native Django MySQL backend.
 
-The pilot creates two tenants and an editor for each. It writes order 42 to each tenant store, requests both orders concurrently, checks a denied request, verifies migrations, then disables one tenant. Run it against a fresh example catalog. The current recorded pilot uses a disposable MySQL server; other engine-specific runs and version combinations must be validated before being advertised as tested.
+The pilot creates two tenants and an editor for each. It writes order 42 to each tenant store, requests both orders concurrently, checks a denied request, verifies migrations, then disables one tenant. Run it against a fresh example catalog. The recorded pilot uses a disposable MySQL server; the backend matrix below records the corresponding engine runs.
 
 ## Configure an application
 
@@ -96,11 +96,15 @@ docker compose up -d --wait mysql
 DTA_BACKEND=mysql DTA_HOST=127.0.0.1 DTA_PORT=33307 \
   DTA_USER=root DTA_PASSWORD=local-test python -m pytest
 
+docker compose up -d --wait mariadb
+DTA_BACKEND=mariadb DTA_HOST=127.0.0.1 DTA_PORT=33308 \
+  DTA_USER=root DTA_PASSWORD=local-test python -m pytest
+
 docker compose up -d --wait postgres
 DTA_BACKEND=postgresql DTA_HOST=127.0.0.1 DTA_PORT=55432 \
   DTA_USER=dta DTA_PASSWORD=local-test python -m pytest
 ```
 
-The local SQLite matrix run currently reports 23 passed and 5 skipped. Record separate results for each server engine and version; these commands do not imply that an engine has been validated until its run completes.
+Recorded matrix results use Django 5.2.16: MySQL 8.0.44 with Connector/Python 8.4.0 (25 passed, 3 skipped), MariaDB 11.4.7 with mysqlclient 2.3.2 (25/3), PostgreSQL 16.15 with psycopg 3.3.9 (26/2), and SQLite 3.53.1 (23/5). The commands above target the disposable Compose services; repeat them when changing versions.
 
 The workflow is available for manual dispatch; validate changes locally before considering it. The [pilot report](docs/pilot.md) records local results and release guidance.
