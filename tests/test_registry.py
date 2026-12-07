@@ -66,3 +66,12 @@ execute_from_command_line(['django', 'migrate', 'orders', '--database', alias, '
         with connections[alias].cursor() as cursor:
             cursor.execute("SELECT DATABASE(), COUNT(*) FROM orders_order")
             assert cursor.fetchone() == (name, 0)
+
+
+@pytest.mark.parametrize("option", ["database", "db", "pool_name", "option_files", "failover"])
+def test_driver_options_cannot_override_tenant_destination(monkeypatch, option):
+    from django_tenant_alias.registry import register_database
+
+    monkeypatch.setitem(connections.settings["default"]["OPTIONS"], option, "shared")
+    with pytest.raises(ImproperlyConfigured, match=option):
+        register_database(uuid4(), "tenant_data")

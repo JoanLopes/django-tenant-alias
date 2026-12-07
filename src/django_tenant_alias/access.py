@@ -3,16 +3,19 @@ from functools import wraps
 from asgiref.sync import iscoroutinefunction, sync_to_async
 from django.core.exceptions import PermissionDenied
 
-from .conf import hook
-from .context import _authorize, current_tenant
+from .conf import hook, synchronous_callback
+from .context import _set_access, current_tenant
 
 
 def check_access(request):
     name = current_tenant()
     check = hook("TENANT_ALIAS_ACCESS_CHECK")
-    if not name or not check or not check(request.user, name):
+    if not name:
         return False
-    _authorize()
+    _set_access(False)
+    if not synchronous_callback(check) or check(request.user, name) is not True:
+        return False
+    _set_access(True)
     return True
 
 

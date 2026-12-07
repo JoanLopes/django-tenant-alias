@@ -38,11 +38,11 @@ def current_tenant():
     return state.name if state and not state.expired.is_set() else None
 
 
-def _authorize():
+def _set_access(granted):
     state = _selection.get()
     if not current_tenant():
         raise TenantAccessError("Tenant context is absent or expired")
-    _selection.set(replace(state, authorized=True))
+    _selection.set(replace(state, authorized=granted))
 
 
 def require_alias():

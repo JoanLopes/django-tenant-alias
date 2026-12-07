@@ -3,7 +3,7 @@ from django.conf import settings
 from django.core.checks import Error, register
 from django.utils.module_loading import import_string
 
-from .conf import shared_apps
+from .conf import shared_apps, synchronous_callback
 from .registry import owner_id
 
 
@@ -15,10 +15,10 @@ def tenant_configuration(app_configs, **kwargs):
         callback = import_string(callback) if isinstance(callback, str) else callback
     except ImportError:
         callback = None
-    if not callable(callback):
+    if not synchronous_callback(callback):
         errors.append(
             Error(
-                "Configure a callable TENANT_ALIAS_ACCESS_CHECK.",
+                "Configure a synchronous TENANT_ALIAS_ACCESS_CHECK callable.",
                 id="tenant_alias.E001",
             )
         )
