@@ -78,21 +78,26 @@ def test_postgresql_alias_reuses_catalog_and_forces_isolated_search_path():
     config = _database_config(
         "django.db.backends.postgresql",
         name=catalog,
-        options={"options": "-c statement_timeout=3000 -c search_path=public"},
+        options={"options": r"-c application_name=tenant\ suite -c search_path=public"},
     )
     with _PublishedSource(source, config):
         alias = register_database(identity, f"dta_{identity.hex}", source=source)
         configured = connections.settings[alias]
         assert configured["NAME"] == catalog
-        assert "statement_timeout=3000" in configured["OPTIONS"]["options"]
-        assert "search_path=public" not in configured["OPTIONS"]["options"]
-        assert f"search_path=dta_{identity.hex}" in configured["OPTIONS"]["options"]
+        assert configured["OPTIONS"]["options"] == (
+            r"-c application_name=tenant\ suite -c search_path=public"
+            f" -c search_path=dta_{identity.hex}"
+        )
         with connections[source].cursor() as cursor:
             cursor.execute(f'CREATE SCHEMA "dta_{identity.hex}"')
         try:
             with connections[alias].cursor() as cursor:
-                cursor.execute("SELECT current_schema(), current_schemas(false)")
-                current_schema, schemas = cursor.fetchone()
+                cursor.execute(
+                    "SELECT current_setting('application_name'), current_schema(), "
+                    "current_schemas(false)"
+                )
+                application_name, current_schema, schemas = cursor.fetchone()
+            assert application_name == "tenant suite"
             assert current_schema == f"dta_{identity.hex}"
             assert schemas == [f"dta_{identity.hex}"]
         finally:
@@ -113,6 +118,21 @@ def test_postgresql_rejects_options_that_override_connection_destination():
     )
     with _PublishedSource(source, config):
         with pytest.raises(ImproperlyConfigured, match="dbname"):
+            register_database(identity, f"dta_{identity.hex}", source=source)
+
+
+def test_postgresql_rejects_options_ending_in_unpaired_backslash():
+    if "postgresql" not in settings.DATABASES["default"]["ENGINE"]:
+        pytest.skip("PostgreSQL backend is not selected in this test run")
+    identity = uuid4()
+    source = "backend_pg_" + identity.hex
+    config = _database_config(
+        "django.db.backends.postgresql",
+        name=settings.DATABASES["default"]["NAME"],
+        options={"options": "-c application_name=tenant\\"},
+    )
+    with _PublishedSource(source, config):
+        with pytest.raises(ImproperlyConfigured, match="unpaired backslash"):
             register_database(identity, f"dta_{identity.hex}", source=source)
 
 

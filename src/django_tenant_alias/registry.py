@@ -1,5 +1,4 @@
 import re
-import shlex
 from copy import deepcopy
 from pathlib import Path
 from threading import Lock
@@ -66,30 +65,16 @@ def register_database(
                     "PostgreSQL tenant schema identifier is invalid"
                 )
             options = config["OPTIONS"].get("options", "")
-            tokens = shlex.split(options)
-            safe_tokens = []
-            index = 0
-            while index < len(tokens):
-                token = tokens[index]
-                if token == "-c" and index + 1 < len(tokens):
-                    directive = tokens[index + 1]
-                    if directive.split("=", 1)[0].strip() == "search_path":
-                        index += 2
-                        continue
-                    safe_tokens.extend(tokens[index : index + 2])
-                    index += 2
-                    continue
-                if (
-                    token.startswith("-c")
-                    and token[2:].split("=", 1)[0] == "search_path"
-                ):
-                    index += 1
-                    continue
-                safe_tokens.append(token)
-                index += 1
-            config["OPTIONS"]["options"] = shlex.join(
-                [*safe_tokens, "-c", f"search_path={storage}"]
-            )
+            if not isinstance(options, str):
+                raise ImproperlyConfigured(
+                    "PostgreSQL OPTIONS['options'] must be a string"
+                )
+            trailing_backslashes = len(options) - len(options.rstrip("\\"))
+            if trailing_backslashes % 2:
+                raise ImproperlyConfigured(
+                    "PostgreSQL OPTIONS['options'] cannot end in an unpaired backslash"
+                )
+            config["OPTIONS"]["options"] = f"{options} -c search_path={storage}"
         config.update(NAME=destination, ATOMIC_REQUESTS=False, CONN_MAX_AGE=0)
         # Keep Django's normalized connection settings complete for the handler.
         config.setdefault("AUTOCOMMIT", True)
