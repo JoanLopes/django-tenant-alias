@@ -86,7 +86,9 @@ def verify_owner(tenant, alias):
     with connections[alias].cursor() as cursor:
         cursor.execute("SELECT tenant_id FROM dta_storage_owner")
         if cursor.fetchall() != [(tenant.id.hex,)]:
-            raise CommandError(f"Cannot verify ownership of database {tenant.storage_name}")
+            raise CommandError(
+                f"Cannot verify ownership of database {tenant.storage_name}"
+            )
 
 
 def provision(name, *, resume=False):

@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:8.0.44
         env:
           MYSQL_ROOT_PASSWORD: local-test
           MYSQL_ROOT_HOST: "%"
@@ -23,5 +23,15 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e '.[test]' Django==5.2.16 mysql-connector-python==8.4.0 djangorestframework==3.15.2
+      - run: sudo apt-get update && sudo apt-get install -y default-mysql-client
       - run: python -m pytest
       - run: python -m build
+      - name: Test clean artifact installations
+        run: |
+          for artifact in dist/*.whl dist/*.tar.gz; do
+            target=$(mktemp -d)
+            python -m venv "$target"
+            "$target/bin/pip" install "$artifact" Django==5.2.16 mysql-connector-python==8.4.0 djangorestframework==3.15.2 pytest
+            "$target/bin/pip" check
+            "$target/bin/python" -m pytest -q
+          done

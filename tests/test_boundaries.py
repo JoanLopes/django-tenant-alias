@@ -9,6 +9,7 @@ from django.test import override_settings
 
 def test_runtime_rejects_noncanonical_names_and_reserved_aliases(monkeypatch):
     from django.conf import settings
+
     from django_tenant_alias.checks import tenant_configuration
     from django_tenant_alias.lifecycle import runtime_alias
     from django_tenant_alias.models import Tenant
@@ -80,6 +81,7 @@ def test_m2m_and_drf_permission():
 def test_async_access_callback_fails_closed():
     from django.core.checks import run_checks
     from django.test import RequestFactory
+
     from django_tenant_alias.access import check_access
     from django_tenant_alias.context import _scope
 
@@ -88,6 +90,9 @@ def test_async_access_callback_fails_closed():
 
     request = RequestFactory().get("/")
     request.user = object()
-    with override_settings(TENANT_ALIAS_ACCESS_CHECK=deny), _scope("a", "dta_a", authorized=False):
+    with (
+        override_settings(TENANT_ALIAS_ACCESS_CHECK=deny),
+        _scope("a", "dta_a", authorized=False),
+    ):
         assert check_access(request) is False
         assert "tenant_alias.E001" in {message.id for message in run_checks()}

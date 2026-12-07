@@ -35,5 +35,6 @@ def hook(setting):
 
 def synchronous_callback(value):
     return callable(value) and not (
-        iscoroutinefunction(value) or iscoroutinefunction(getattr(value, "__call__", None))
+        iscoroutinefunction(value)
+        or iscoroutinefunction(getattr(value, "__call__", None))
     )

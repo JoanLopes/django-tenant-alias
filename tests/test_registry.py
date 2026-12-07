@@ -68,7 +68,9 @@ execute_from_command_line(['django', 'migrate', 'orders', '--database', alias, '
             assert cursor.fetchone() == (name, 0)
 
 
-@pytest.mark.parametrize("option", ["database", "db", "pool_name", "option_files", "failover"])
+@pytest.mark.parametrize(
+    "option", ["database", "db", "pool_name", "option_files", "failover"]
+)
 def test_driver_options_cannot_override_tenant_destination(monkeypatch, option):
     from django_tenant_alias.registry import register_database
 

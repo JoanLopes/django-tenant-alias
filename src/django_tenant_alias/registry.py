@@ -24,11 +24,18 @@ def register_database(
             return alias
         config = deepcopy(snapshot[source])
         conflicting = set(config["OPTIONS"]) & {
-            "database", "db", "pool_name", "option_files", "read_default_file", "failover",
+            "database",
+            "db",
+            "pool_name",
+            "option_files",
+            "read_default_file",
+            "failover",
             "dns_srv",
         }
         if conflicting:
-            raise ImproperlyConfigured(f"Tenant connection options can override the destination: {sorted(conflicting)}")
+            raise ImproperlyConfigured(
+                f"Tenant connection options can override the destination: {sorted(conflicting)}"
+            )
         config.update(NAME=storage, ATOMIC_REQUESTS=False, CONN_MAX_AGE=0)
         # Keep existing iterators (e.g. Django request cleanup) on their snapshot.
         _owners[alias] = owner

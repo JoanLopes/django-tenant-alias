@@ -6,8 +6,8 @@ from django.db import connections
 
 
 def test_tenant_commands_use_selected_database(manage, tmp_path):
-    from django_tenant_alias.models import Tenant
     from django_tenant_alias.lifecycle import runtime_alias
+    from django_tenant_alias.models import Tenant
 
     call_command("migrate", verbosity=0)
     name = "t" + uuid4().hex
@@ -62,3 +62,47 @@ def test_migrate_all_checks_and_reports_partial_failure(manage):
     assert ("sessions", "0001_initial") in recorder.applied_migrations()
     invalid.delete()
     manage("migrate_tenants", "--check")
+
+
+def test_fleet_applies_historical_data_migration_to_each_tenant(manage, tmp_path):
+    import os
+    import shutil
+    from pathlib import Path
+
+    from django_tenant_alias.context import tenant_context
+    from example_project.orders.models import Order
+
+    manage("migrate_tenants")
+    names = ["t" + uuid4().hex for _ in range(2)]
+    for name in names:
+        manage("create_tenant", name)
+        with tenant_context(name):
+            Order.objects.create(pk=42, description=name)
+    shutil.copytree(
+        Path(__file__).parents[1] / "example_project/orders/migrations",
+        tmp_path / "order_migrations",
+    )
+    (tmp_path / "order_migrations/0004_mark_orders.py").write_text("""
+from django.db import migrations
+from django.db.models import Value
+from django.db.models.functions import Concat
+
+def mark(apps, schema_editor):
+    orders = apps.get_model("orders", "Order").objects.using(schema_editor.connection.alias)
+    orders.update(description=Concat("description", Value("-migrated")))
+
+class Migration(migrations.Migration):
+    dependencies = [("orders", "0003_tag_order_tags")]
+    operations = [migrations.RunPython(mark, migrations.RunPython.noop)]
+""")
+    (tmp_path / "migration_settings.py").write_text(
+        'from example_project.settings import *\nMIGRATION_MODULES = {"orders": "order_migrations"}\n'
+    )
+    env = {
+        "PYTHONPATH": os.pathsep.join([str(tmp_path), str(Path.cwd())]),
+        "DJANGO_SETTINGS_MODULE": "migration_settings",
+    }
+    manage("migrate_tenants", env=env)
+    for name in names:
+        with tenant_context(name):
+            assert Order.objects.get(pk=42).description == name + "-migrated"
