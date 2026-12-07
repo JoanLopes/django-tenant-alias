@@ -7,6 +7,8 @@ from django.core.management.base import CommandError
 from django.db import connections
 from django.test import override_settings
 
+from tests.backend_helpers import create_unowned_storage
+
 
 @pytest.fixture
 def catalog(manage):
@@ -54,8 +56,7 @@ def test_uncertain_storage_is_preserved(catalog):
     from django_tenant_alias.models import Tenant
 
     tenant = Tenant.objects.create(name="t" + uuid4().hex)
-    with connections["default"].cursor() as cursor:
-        cursor.execute(f"CREATE DATABASE `{tenant.storage_name}`")
+    create_unowned_storage(tenant.storage_name)
     with pytest.raises(CommandError, match="ownership"):
         call_command("create_tenant", tenant.name, resume=True)
     tenant.refresh_from_db()

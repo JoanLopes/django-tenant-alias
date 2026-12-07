@@ -60,11 +60,13 @@ def main():
         runtime_alias("acme")
         samples.append((perf_counter() - start) * 1000)
     print(f"Median warm tenant resolution (50 samples): {median(samples):.3f} ms")
-    with connections["default"].cursor() as cursor:
-        cursor.execute("SHOW GLOBAL STATUS LIKE 'Max_used_connections'")
-        print(
-            f"MySQL server connection high-water mark since startup: {cursor.fetchone()[1]}"
-        )
+    if connections["default"].settings_dict["ENGINE"] == "mysql.connector.django":
+        with connections["default"].cursor() as cursor:
+            cursor.execute("SHOW GLOBAL STATUS LIKE 'Max_used_connections'")
+            print(
+                "MySQL server connection high-water mark since startup: "
+                f"{cursor.fetchone()[1]}"
+            )
     call_command("migrate_tenants", check=True, verbosity=0)
     call_command("disable_tenant", "beta")
     if clients[1].get("/orders/42/", HTTP_X_TENANT="beta").status_code != 404:

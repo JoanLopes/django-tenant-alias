@@ -4,6 +4,8 @@ from uuid import uuid4
 from django.core.management import call_command
 from django.db import connections
 
+from tests.backend_helpers import dbshell_query
+
 
 def test_tenant_commands_use_selected_database(manage, tmp_path):
     from django_tenant_alias.lifecycle import runtime_alias
@@ -21,10 +23,9 @@ def test_tenant_commands_use_selected_database(manage, tmp_path):
     manage("tenant_command", name, "loaddata", str(fixture))
     command = "from example_project.orders.models import Order; print(Order.objects.get(pk=42).description)"
     assert name in manage("tenant_command", name, "shell", "-c", command).stdout
-    dbshell = manage(
-        "tenant_command", name, "dbshell", "--", "-Nse", "SELECT DATABASE()"
-    )
-    assert Tenant.objects.get(name=name).storage_name in dbshell.stdout
+    arguments, expected = dbshell_query(Tenant.objects.get(name=name).storage_name)
+    dbshell = manage("tenant_command", name, "dbshell", "--", *arguments)
+    assert expected in dbshell.stdout
     assert manage(
         "tenant_command",
         name,

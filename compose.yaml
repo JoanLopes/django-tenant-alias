@@ -1,14 +1,39 @@
+name: django-tenant-alias-matrix
 services:
   mysql:
     image: mysql:8.0.44
     environment:
       MYSQL_ROOT_PASSWORD: local-test
       MYSQL_ROOT_HOST: "%"
-      MYSQL_DATABASE: pilot_catalog
     ports:
-      - "127.0.0.1:3307:3306"
+      - "127.0.0.1:33307:3306"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  mariadb:
+    image: mariadb:11.4.7
+    environment:
+      MARIADB_ROOT_PASSWORD: local-test
+      MARIADB_ROOT_HOST: "%"
+    ports:
+      - "127.0.0.1:33308:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: dta
+      POSTGRES_PASSWORD: local-test
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dta -d postgres"]
       interval: 3s
       timeout: 3s
       retries: 40
