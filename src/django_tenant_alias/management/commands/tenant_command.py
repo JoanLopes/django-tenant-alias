@@ -1,4 +1,5 @@
 import argparse
+from unittest.mock import patch
 
 from django.core.management import (
     BaseCommand,
@@ -42,6 +43,25 @@ class Command(BaseCommand):
                         "The database option conflicts with the selected tenant"
                     )
             with _scope(tenant, alias, authorized=True):
-                inner.run_from_argv(["django", command, *arguments])
+                connection = connections[alias]
+                if command == "dbshell" and connection.vendor == "postgresql":
+                    from django.db.backends.postgresql.client import DatabaseClient
+
+                    class TenantDatabaseClient(DatabaseClient):
+                        @classmethod
+                        def settings_to_cmd_args_env(cls, settings_dict, parameters):
+                            args, env = super().settings_to_cmd_args_env(
+                                settings_dict, parameters
+                            )
+                            env = dict(env or {})
+                            env["PGOPTIONS"] = settings_dict["OPTIONS"]["options"]
+                            return args, env
+
+                    with patch.object(
+                        connection, "client", TenantDatabaseClient(connection)
+                    ):
+                        inner.run_from_argv(["django", command, *arguments])
+                else:
+                    inner.run_from_argv(["django", command, *arguments])
         finally:
             connections[alias].close()

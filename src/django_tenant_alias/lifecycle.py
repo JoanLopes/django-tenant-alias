@@ -1,7 +1,7 @@
-from contextlib import contextmanager
-import fcntl
-from hashlib import sha256
 import os
+import sqlite3
+from contextlib import contextmanager
+from hashlib import sha256
 from pathlib import Path
 
 from django.conf import settings
@@ -44,16 +44,20 @@ def management_alias(tenant):
 @contextmanager
 def management_lock():
     source = connections[admin_source()]
-    catalog_name = connections[shared_alias()].settings_dict["NAME"]
+    catalog_name = os.fspath(connections[shared_alias()].settings_dict["NAME"])
     lock_name = sha256(("django-tenant-alias:" + catalog_name).encode()).hexdigest()
     if source.vendor == "sqlite":
-        lock_path = Path(catalog_name).resolve().parent / f".{lock_name}.lock"
-        with lock_path.open("a+") as lock_file:
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        lock_path = Path(catalog_name).resolve().parent / f".{lock_name}.lock.sqlite3"
+        with sqlite3.connect(lock_path, timeout=30) as lock_db:
+            lock_db.execute("PRAGMA busy_timeout = 30000")
+            lock_db.execute(
+                "CREATE TABLE IF NOT EXISTS tenant_management_lock (id INTEGER PRIMARY KEY)"
+            )
+            lock_db.execute("BEGIN EXCLUSIVE")
             try:
                 yield
             finally:
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+                lock_db.rollback()
         return
     if source.vendor == "postgresql":
         lock_id = int(lock_name[:16], 16) - (1 << 63)
@@ -65,7 +69,9 @@ def management_lock():
                 cursor.execute("SELECT pg_advisory_unlock(%s)", [lock_id])
         return
     if source.vendor != "mysql":
-        raise ImproperlyConfigured(f"Unsupported tenant database vendor: {source.vendor}")
+        raise ImproperlyConfigured(
+            f"Unsupported tenant database vendor: {source.vendor}"
+        )
     with source.cursor() as cursor:
         cursor.execute("SELECT GET_LOCK(%s, 30)", [lock_name])
         if cursor.fetchone()[0] != 1:
@@ -82,12 +88,16 @@ def prepare_storage(tenant, alias):
     admin = connections[admin_source()]
     if admin.vendor == "sqlite":
         path = (
-            Path(connections[shared_alias()].settings_dict["NAME"]).resolve().parent
+            Path(os.fspath(connections[shared_alias()].settings_dict["NAME"]))
+            .resolve()
+            .parent
             / f"{name}.sqlite3"
         )
         exists = path.exists()
         if exists and not tenant.storage_created:
-            raise CommandError(f"Verify ownership of existing storage {path} before resuming")
+            raise CommandError(
+                f"Verify ownership of existing storage {path} before resuming"
+            )
         if not exists and tenant.storage_created:
             raise CommandError(f"Previously provisioned storage {path} is missing")
         if not exists:
@@ -98,39 +108,30 @@ def prepare_storage(tenant, alias):
                 raise CommandError(
                     f"Storage {path} was concurrently reserved; ownership is uncertain"
                 ) from exc
-        with connections[alias].cursor() as cursor:
-            if not exists:
-                cursor.execute(
-                    "CREATE TABLE dta_storage_owner (tenant_id TEXT PRIMARY KEY)"
-                )
-                cursor.execute("INSERT INTO dta_storage_owner VALUES (%s)", [tenant.id.hex])
-                catalog().filter(pk=tenant.pk).update(storage_created=True)
-        verify_owner(tenant, alias)
-        return
-    with admin.cursor() as cursor:
-        if admin.vendor == "postgresql":
+    elif admin.vendor in {"postgresql", "mysql"}:
+        with admin.cursor() as cursor:
             cursor.execute(
                 "SELECT 1 FROM information_schema.schemata WHERE schema_name = %s",
                 [name],
             )
-        elif admin.vendor == "mysql":
-            cursor.execute("SELECT 1 FROM information_schema.schemata WHERE schema_name = %s", [name])
-        else:
-            raise ImproperlyConfigured(f"Unsupported tenant database vendor: {admin.vendor}")
-        exists = cursor.fetchone() is not None
-        if exists and not tenant.storage_created:
-            raise CommandError(
-                f"Verify ownership of existing database {name} before resuming"
-            )
-        if not exists and tenant.storage_created:
-            raise CommandError(f"Previously provisioned database {name} is missing")
-        if not exists:
-            if admin.vendor == "postgresql":
-                cursor.execute(f"CREATE SCHEMA {admin.ops.quote_name(name)}")
-            else:
-                cursor.execute(
-                    f"CREATE DATABASE {admin.ops.quote_name(name)} CHARACTER SET utf8mb4"
+            exists = cursor.fetchone() is not None
+            if exists and not tenant.storage_created:
+                raise CommandError(
+                    f"Verify ownership of existing database {name} before resuming"
                 )
+            if not exists and tenant.storage_created:
+                raise CommandError(f"Previously provisioned database {name} is missing")
+            if not exists:
+                quoted = admin.ops.quote_name(name)
+                if admin.vendor == "postgresql":
+                    cursor.execute(f"CREATE SCHEMA {quoted}")
+                else:
+                    cursor.execute(f"CREATE DATABASE {quoted} CHARACTER SET utf8mb4")
+    else:
+        raise ImproperlyConfigured(
+            f"Unsupported tenant database vendor: {admin.vendor}"
+        )
+
     with connections[alias].cursor() as cursor:
         if not exists:
             cursor.execute(
@@ -144,7 +145,7 @@ def prepare_storage(tenant, alias):
 def verify_owner(tenant, alias):
     with connections[alias].cursor() as cursor:
         cursor.execute("SELECT tenant_id FROM dta_storage_owner")
-        if cursor.fetchall() != [(tenant.id.hex,)]:
+        if list(cursor.fetchall()) != [(tenant.id.hex,)]:
             raise CommandError(
                 f"Cannot verify ownership of database {tenant.storage_name}"
             )
