@@ -1,5 +1,8 @@
 from contextlib import contextmanager
+import fcntl
 from hashlib import sha256
+import os
+from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -43,6 +46,26 @@ def management_lock():
     source = connections[admin_source()]
     catalog_name = connections[shared_alias()].settings_dict["NAME"]
     lock_name = sha256(("django-tenant-alias:" + catalog_name).encode()).hexdigest()
+    if source.vendor == "sqlite":
+        lock_path = Path(catalog_name).resolve().parent / f".{lock_name}.lock"
+        with lock_path.open("a+") as lock_file:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+        return
+    if source.vendor == "postgresql":
+        lock_id = int(lock_name[:16], 16) - (1 << 63)
+        with source.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_lock(%s)", [lock_id])
+            try:
+                yield
+            finally:
+                cursor.execute("SELECT pg_advisory_unlock(%s)", [lock_id])
+        return
+    if source.vendor != "mysql":
+        raise ImproperlyConfigured(f"Unsupported tenant database vendor: {source.vendor}")
     with source.cursor() as cursor:
         cursor.execute("SELECT GET_LOCK(%s, 30)", [lock_name])
         if cursor.fetchone()[0] != 1:
@@ -57,10 +80,43 @@ def management_lock():
 def prepare_storage(tenant, alias):
     name = tenant.storage_name
     admin = connections[admin_source()]
-    with admin.cursor() as cursor:
-        cursor.execute(
-            "SELECT 1 FROM information_schema.schemata WHERE schema_name = %s", [name]
+    if admin.vendor == "sqlite":
+        path = (
+            Path(connections[shared_alias()].settings_dict["NAME"]).resolve().parent
+            / f"{name}.sqlite3"
         )
+        exists = path.exists()
+        if exists and not tenant.storage_created:
+            raise CommandError(f"Verify ownership of existing storage {path} before resuming")
+        if not exists and tenant.storage_created:
+            raise CommandError(f"Previously provisioned storage {path} is missing")
+        if not exists:
+            try:
+                descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                os.close(descriptor)
+            except FileExistsError as exc:
+                raise CommandError(
+                    f"Storage {path} was concurrently reserved; ownership is uncertain"
+                ) from exc
+        with connections[alias].cursor() as cursor:
+            if not exists:
+                cursor.execute(
+                    "CREATE TABLE dta_storage_owner (tenant_id TEXT PRIMARY KEY)"
+                )
+                cursor.execute("INSERT INTO dta_storage_owner VALUES (%s)", [tenant.id.hex])
+                catalog().filter(pk=tenant.pk).update(storage_created=True)
+        verify_owner(tenant, alias)
+        return
+    with admin.cursor() as cursor:
+        if admin.vendor == "postgresql":
+            cursor.execute(
+                "SELECT 1 FROM information_schema.schemata WHERE schema_name = %s",
+                [name],
+            )
+        elif admin.vendor == "mysql":
+            cursor.execute("SELECT 1 FROM information_schema.schemata WHERE schema_name = %s", [name])
+        else:
+            raise ImproperlyConfigured(f"Unsupported tenant database vendor: {admin.vendor}")
         exists = cursor.fetchone() is not None
         if exists and not tenant.storage_created:
             raise CommandError(
@@ -69,9 +125,12 @@ def prepare_storage(tenant, alias):
         if not exists and tenant.storage_created:
             raise CommandError(f"Previously provisioned database {name} is missing")
         if not exists:
-            cursor.execute(
-                f"CREATE DATABASE {admin.ops.quote_name(name)} CHARACTER SET utf8mb4"
-            )
+            if admin.vendor == "postgresql":
+                cursor.execute(f"CREATE SCHEMA {admin.ops.quote_name(name)}")
+            else:
+                cursor.execute(
+                    f"CREATE DATABASE {admin.ops.quote_name(name)} CHARACTER SET utf8mb4"
+                )
     with connections[alias].cursor() as cursor:
         if not exists:
             cursor.execute(
