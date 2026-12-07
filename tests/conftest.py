@@ -33,12 +33,16 @@ def environment():
 @pytest.fixture
 def manage():
     def invoke(*args, check=True, env=None):
-        return subprocess.run(
+        result = subprocess.run(
             [sys.executable, "-m", "django", *args],
-            check=check,
+            check=False,
             text=True,
             capture_output=True,
             env={**os.environ, **(env or {})},
         )
+
+        if check and result.returncode:
+            pytest.fail(result.stderr)
+        return result
 
     return invoke

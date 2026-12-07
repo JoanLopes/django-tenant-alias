@@ -79,9 +79,14 @@ def prepare_storage(tenant, alias):
             )
             cursor.execute("INSERT INTO dta_storage_owner VALUES (%s)", [tenant.id.hex])
             catalog().filter(pk=tenant.pk).update(storage_created=True)
+    verify_owner(tenant, alias)
+
+
+def verify_owner(tenant, alias):
+    with connections[alias].cursor() as cursor:
         cursor.execute("SELECT tenant_id FROM dta_storage_owner")
         if cursor.fetchall() != [(tenant.id.hex,)]:
-            raise CommandError(f"Cannot verify ownership of database {name}")
+            raise CommandError(f"Cannot verify ownership of database {tenant.storage_name}")
 
 
 def provision(name, *, resume=False):
