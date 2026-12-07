@@ -85,4 +85,4 @@ python -m pytest
 python -m build
 ```
 
-CI runs the MySQL integration suite and checks both distribution formats. The [pilot report](docs/pilot.md) records local results and remaining release work.
+The workflow is available for manual dispatch; validate changes locally before considering it. The [pilot report](docs/pilot.md) records local results and release guidance.
