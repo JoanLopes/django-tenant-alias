@@ -16,9 +16,16 @@ Timings come from one local Docker run. Use the example pilot to obtain a baseli
 
 ## Verification coverage
 
-The integration suite passed all 23 tests on the isolated MySQL 8.0.44 server. It exercises concurrent registration, a fresh migration subprocess, creation and resume, ownership checks, WSGI and ASGI requests, authorization, Django REST Framework, buffered and streaming responses, nested scopes, transactions, M2M, historical data migrations and tenant management commands. A dedicated test starts a web process with a separate account granted access to the catalog lookup and a tenant table. Clean wheel and source distributions built locally and include the MIT license and SPDX metadata.
+The historical MySQL pilot passed 23 tests on isolated MySQL 8.0.44. The current backend matrix, after the final core commit, is:
 
-The completed backend matrix used Django 5.2.16: MySQL 8.0.44 with Connector/Python 8.4.0 passed 25 tests with 3 skipped; MariaDB 11.4.7 with mysqlclient 2.3.2 passed 25/3; PostgreSQL 16.15 with psycopg 3.3.9 passed 26/2; and SQLite 3.53.1 passed 23/5. Run SQLite with `DTA_BACKEND=sqlite python -m pytest`; server runs select `mysql`, `mariadb` or `postgresql` and require the matching disposable Compose service and credentials.
+| Backend and versions | Result |
+| --- | ---: |
+| MySQL 8.0.44 / Connector-Python 8.4.0 | 25 passed, 4 skipped |
+| MariaDB 11.4.7 / mysqlclient 2.3.2 | 25 passed, 4 skipped |
+| PostgreSQL 16.15 / psycopg 3.3.9 | 27 passed, 2 skipped |
+| SQLite 3.53.1 | 23 passed, 6 skipped |
+
+All four example pilots completed isolation, authorization, migration and disabled-tenant checks. Run SQLite with `DTA_BACKEND=sqlite python -m pytest`; server runs select `mysql`, `mariadb` or `postgresql` and require the matching disposable Compose service and credentials. The `dbshell` tests additionally require the native `mysql`, `psql` and `sqlite3` CLIs on `PATH`.
 
 ## Release work
 

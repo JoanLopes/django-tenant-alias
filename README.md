@@ -105,6 +105,8 @@ DTA_BACKEND=postgresql DTA_HOST=127.0.0.1 DTA_PORT=55432 \
   DTA_USER=dta DTA_PASSWORD=local-test python -m pytest
 ```
 
-Recorded matrix results use Django 5.2.16: MySQL 8.0.44 with Connector/Python 8.4.0 (25 passed, 3 skipped), MariaDB 11.4.7 with mysqlclient 2.3.2 (25/3), PostgreSQL 16.15 with psycopg 3.3.9 (26/2), and SQLite 3.53.1 (23/5). The commands above target the disposable Compose services; repeat them when changing versions.
+Recorded matrix results use Django 5.2.16; exact engine and driver versions are listed in the [pilot report](docs/pilot.md). The commands above target the disposable Compose services; repeat them when changing versions.
+
+The final matrix recorded 25 passed and 4 skipped for MySQL and MariaDB, 27 passed and 2 skipped for PostgreSQL, and 23 passed and 6 skipped for SQLite. The `dbshell` tests require native `mysql`, `psql` and `sqlite3` command-line clients on `PATH` in addition to the Python drivers.
 
 The workflow is available for manual dispatch; validate changes locally before considering it. The [pilot report](docs/pilot.md) records local results and release guidance.
