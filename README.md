@@ -1,6 +1,6 @@
 # Django Tenant Alias
 
-Route Django ORM queries to a dedicated MySQL database for each tenant. A shared catalog maps a public tenant name to an immutable UUID. Django aliases and database names derive from that UUID. The catalog, authentication and memberships live in the shared database.
+Route Django ORM queries to dedicated tenant storage. The supported design covers MySQL and MariaDB databases, PostgreSQL schemas (one schema per tenant), and SQLite files beside the catalog (one file per tenant). A shared catalog maps a public tenant name to an immutable UUID. Django aliases and physical storage names derive from that UUID. The catalog, authentication and memberships live in the shared database.
 
 Development version `0.1.0.dev0`. The local integration pilot uses Python 3.12, Django 5.2.16, MySQL 8.0.44, MySQL Connector/Python 8.4.0 and Django REST Framework 3.15.2.
 
@@ -20,7 +20,7 @@ export DJANGO_SETTINGS_MODULE=example_project.settings
 python -m example_project.pilot
 ```
 
-The pilot creates two tenants and an editor for each. It writes order 42 to each database, requests both orders concurrently, checks a denied request, verifies migrations, then disables one tenant. Run it against a fresh example catalog. The pytest suite creates unique catalogs for repeated runs. It requires a disposable MySQL server, administrative test credentials and the `mysql` CLI for the `dbshell` test.
+The pilot creates two tenants and an editor for each. It writes order 42 to each tenant store, requests both orders concurrently, checks a denied request, verifies migrations, then disables one tenant. Run it against a fresh example catalog. The current recorded pilot uses a disposable MySQL server; other engine-specific runs and version combinations must be validated before being advertised as tested.
 
 ## Configure an application
 
@@ -28,7 +28,7 @@ The pilot creates two tenants and an editor for each. It writes order 42 to each
 2. Add `django_tenant_alias.middleware.tenant_middleware` before middleware that consumes tenant data. Configure session and authentication middleware for Django views that authenticate with a session.
 3. Set `TENANT_ALIAS_SHARED_ALIAS` to the catalog alias (default `default`). Set `TENANT_ALIAS_SHARED_APPS` to every shared app label or dotted app name, including your membership app, user model app and its dependencies. The package always places its own catalog in the shared database. Other app models are tenant-scoped. Keep each FK, M2M and multi-table inheritance chain in one database.
 4. Set `TENANT_ALIAS_ACCESS_CHECK` to a synchronous callable or dotted path that accepts `(user, tenant_name)` and returns `True` when the user has access. Store membership information in a shared model.
-5. Configure the shared connection with the MySQL host and runtime credentials. Each runtime alias uses that profile with its own database name. In management processes, configure a second connection profile on the same server and set `TENANT_ALIAS_ADMIN_ALIAS` to its alias. Give the management process DDL privileges on the shared catalog for initial setup and migrations, and its administrative profile the privileges to create and migrate tenant databases. Grant the runtime account only the catalog and tenant table access the application needs. Supply administrative credentials only to management processes.
+5. Configure the shared connection and the engine-specific tenant storage profile. MySQL and MariaDB use a database per tenant; PostgreSQL uses a schema per tenant in the configured database; SQLite uses a file beside the catalog per tenant. In management processes, configure a second connection profile and set `TENANT_ALIAS_ADMIN_ALIAS` to its alias. Give the management process only the DDL privileges needed for the selected engine and tenant stores; supply administrative credentials only to management processes.
 
 The sample [settings](example_project/settings.py), [membership check](example_project/access.py) and [views](example_project/urls.py) form a working configuration.
 
@@ -76,7 +76,7 @@ python -m django disable_tenant acme
 
 Provisioning reserves the UUID, creates the physical database and ownership marker, migrates it, and optionally calls `TENANT_ALIAS_INITIALIZE(tenant, alias)` in a tenant transaction before marking the tenant ready. Configure the initializer as an idempotent callable or dotted path. Use the supplied alias with historical models in migrations via `schema_editor.connection.alias`.
 
-After a failed or interrupted creation, run `create_tenant NAME --resume`. If the database exists but its origin is uncertain, the command stops for operator reconciliation and preserves the storage. Review partially applied MySQL DDL before retrying a migration that failed mid-operation. Fleet migrations lock the operation on a single MySQL connection, migrate the catalog first, then report results for each ready tenant. A tenant failure results in a nonzero exit code after the remaining tenants are processed. Credential rotation requires restarting workers.
+After a failed or interrupted creation, run `create_tenant NAME --resume`. If storage exists but its origin is uncertain, the command stops for operator reconciliation and preserves it. Review partially applied DDL or schema/file state before retrying a migration that failed mid-operation. Fleet migrations serialize administrative coordination for the selected engine, migrate the catalog first, then report results for each ready tenant. A tenant failure results in a nonzero exit code after the remaining tenants are processed. Credential rotation requires restarting workers.
 
 ## Verify a build
 
