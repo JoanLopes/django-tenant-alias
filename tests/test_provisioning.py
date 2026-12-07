@@ -14,8 +14,8 @@ def catalog(manage):
 
 
 def test_provision_and_disable_across_processes(catalog, manage):
-    from django_tenant_alias.models import Tenant
     from django_tenant_alias.lifecycle import runtime_alias
+    from django_tenant_alias.models import Tenant
 
     name = "t" + uuid4().hex
     manage("create_tenant", name)
@@ -66,6 +66,10 @@ def test_uncertain_storage_is_preserved(catalog):
 def test_concurrent_creates_are_serialized(catalog, manage):
     name = "t" + uuid4().hex
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda _: manage("create_tenant", name, check=False), range(2)))
+        results = list(
+            pool.map(lambda _: manage("create_tenant", name, check=False), range(2))
+        )
     assert sorted(result.returncode for result in results) == [0, 1]
-    assert "already exists" in next(result.stderr for result in results if result.returncode)
+    assert "already exists" in next(
+        result.stderr for result in results if result.returncode
+    )

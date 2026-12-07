@@ -5,8 +5,11 @@ class Migration(migrations.Migration):
     initial = True
     dependencies = []
     operations = [
-        migrations.CreateModel(name="Order", fields=[
-            ("id", models.AutoField(primary_key=True, serialize=False)),
-            ("description", models.CharField(max_length=80)),
-        ]),
+        migrations.CreateModel(
+            name="Order",
+            fields=[
+                ("id", models.AutoField(primary_key=True, serialize=False)),
+                ("description", models.CharField(max_length=80)),
+            ],
+        ),
     ]

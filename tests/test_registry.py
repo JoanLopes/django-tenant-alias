@@ -45,7 +45,11 @@ def test_two_databases_and_migration_in_fresh_interpreter():
         with connections["default"].cursor() as cursor:
             cursor.execute(f"CREATE DATABASE `{name}`")
         alias = register_database(identity, name)
-        subprocess.run([sys.executable, "-c", """
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                """
 import django, sys
 from uuid import UUID
 django.setup()
@@ -53,7 +57,12 @@ from django.core.management import execute_from_command_line
 from django_tenant_alias.registry import register_database
 alias = register_database(UUID(sys.argv[1]), sys.argv[2])
 execute_from_command_line(['django', 'migrate', 'orders', '--database', alias, '--verbosity', '0'])
-""", str(identity), name], check=True)
+""",
+                str(identity),
+                name,
+            ],
+            check=True,
+        )
         with connections[alias].cursor() as cursor:
             cursor.execute("SELECT DATABASE(), COUNT(*) FROM orders_order")
             assert cursor.fetchone() == (name, 0)

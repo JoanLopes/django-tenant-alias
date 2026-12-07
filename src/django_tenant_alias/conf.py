@@ -8,12 +8,21 @@ def shared_alias():
 
 
 def shared_apps():
-    configured = set(getattr(settings, "TENANT_ALIAS_SHARED_APPS", (
-        "django.contrib.auth", "django.contrib.contenttypes",
-        "django.contrib.sessions", "django.contrib.admin",
-    )))
+    configured = set(
+        getattr(
+            settings,
+            "TENANT_ALIAS_SHARED_APPS",
+            (
+                "django.contrib.auth",
+                "django.contrib.contenttypes",
+                "django.contrib.sessions",
+                "django.contrib.admin",
+            ),
+        )
+    )
     return {"django_tenant_alias"} | {
-        app.label for app in apps.get_app_configs()
+        app.label
+        for app in apps.get_app_configs()
         if app.label in configured or app.name in configured
     }
 

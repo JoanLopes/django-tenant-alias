@@ -1,7 +1,11 @@
 import os
 
 SECRET_KEY = "local-example-only"
-INSTALLED_APPS = ["django.contrib.contenttypes", "django_tenant_alias", "example_project.orders"]
+INSTALLED_APPS = [
+    "django.contrib.contenttypes",
+    "django_tenant_alias",
+    "example_project.orders",
+]
 DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 DATABASES = {
     "default": {
@@ -22,3 +26,18 @@ if os.environ.get("DTA_ADMIN_USER"):
         "USER": os.environ["DTA_ADMIN_USER"],
         "PASSWORD": os.environ["DTA_ADMIN_PASSWORD"],
     }
+
+INSTALLED_APPS += [
+    "django.contrib.auth",
+    "django.contrib.sessions",
+    "example_project.accounts",
+]
+TENANT_ALIAS_SHARED_APPS = ["auth", "contenttypes", "sessions", "accounts"]
+TENANT_ALIAS_ACCESS_CHECK = "example_project.access.can_access"
+MIDDLEWARE = [
+    "django_tenant_alias.middleware.tenant_middleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+]
+ROOT_URLCONF = "example_project.urls"
+ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]

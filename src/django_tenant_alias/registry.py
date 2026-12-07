@@ -9,7 +9,9 @@ _lock = Lock()
 _owners = {}
 
 
-def register_database(identity: UUID, storage: str, *, source="default", administrative=False) -> str:
+def register_database(
+    identity: UUID, storage: str, *, source="default", administrative=False
+) -> str:
     """Publish a complete connection configuration before Django opens its wrapper."""
     prefix = "dta_admin_" if administrative else "dta_"
     alias = prefix + identity.hex

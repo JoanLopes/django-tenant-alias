@@ -12,5 +12,9 @@ class Command(BaseCommand):
 
     def handle(self, name, **options):
         with management_lock():
-            if not catalog().filter(name=name, status=Tenant.Status.READY.value).update(status=Tenant.Status.DISABLED.value):
+            if (
+                not catalog()
+                .filter(name=name, status=Tenant.Status.READY.value)
+                .update(status=Tenant.Status.DISABLED.value)
+            ):
                 raise CommandError("Expected a ready tenant")
