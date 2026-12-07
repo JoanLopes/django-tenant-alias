@@ -18,6 +18,8 @@ Timings come from one local Docker run. Use the example pilot to obtain a baseli
 
 The integration suite passed all 23 tests on the isolated MySQL 8.0.44 server. It exercises concurrent registration, a fresh migration subprocess, creation and resume, ownership checks, WSGI and ASGI requests, authorization, Django REST Framework, buffered and streaming responses, nested scopes, transactions, M2M, historical data migrations and tenant management commands. A dedicated test starts a web process with a separate account granted access to the catalog lookup and a tenant table. Clean wheel and source distributions built locally and include the MIT license and SPDX metadata.
 
+The SQLite matrix run also passed 23 tests with 5 server-specific tests skipped. Run it with `DTA_BACKEND=sqlite python -m pytest`; server runs select `mysql`, `mariadb` or `postgresql` and require the matching disposable Compose service and credentials. These counts describe the runs recorded here and are not claims about unexecuted engine/version combinations.
+
 ## Release work
 
 The project uses the MIT License. This pilot was validated locally; hosted workflow runs and staging evaluation are deferred. Before a future release, build and inspect artifacts from the intended release commit, check the distribution name on PyPI, and make an explicit release decision. TestPyPI and production publishing require a maintainer's account and release decision.

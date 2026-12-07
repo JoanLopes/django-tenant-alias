@@ -81,8 +81,22 @@ After a failed or interrupted creation, run `create_tenant NAME --resume`. If st
 ## Verify a build
 
 ```sh
-python -m pytest
+DTA_BACKEND=sqlite python -m pytest
 python -m build
 ```
+
+The test suite selects its disposable backend with `DTA_BACKEND`: `sqlite` needs no server; `mysql` and `mariadb` use the corresponding Compose service on ports 33307 and 33308; `postgresql` uses PostgreSQL on port 55432. Set `DTA_HOST`, `DTA_PORT`, `DTA_USER`, `DTA_PASSWORD` and (where needed) the administrative credentials for server backends. For example:
+
+```sh
+docker compose up -d --wait mysql
+DTA_BACKEND=mysql DTA_HOST=127.0.0.1 DTA_PORT=33307 \
+  DTA_USER=root DTA_PASSWORD=local-test python -m pytest
+
+docker compose up -d --wait postgres
+DTA_BACKEND=postgresql DTA_HOST=127.0.0.1 DTA_PORT=55432 \
+  DTA_USER=dta DTA_PASSWORD=local-test python -m pytest
+```
+
+The local SQLite matrix run currently reports 23 passed and 5 skipped. Record separate results for each server engine and version; these commands do not imply that an engine has been validated until its run completes.
 
 The workflow is available for manual dispatch; validate changes locally before considering it. The [pilot report](docs/pilot.md) records local results and release guidance.
