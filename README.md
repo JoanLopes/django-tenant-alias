@@ -6,19 +6,23 @@ Development version `0.1.0.dev0`. The local integration pilot uses Python 3.12, 
 
 ## Try the two-tenant example
 
-From a source checkout, with Python 3.12 and Docker Compose installed, run the following commands. The Compose service uses loopback port 3307 and creates a fresh example catalog on first startup. The credentials below belong to this disposable service.
+From a source checkout, with Python 3.12, Docker Compose and the native MySQL client development package installed, run the following commands. The MySQL service is exposed on loopback port 33307. The credentials below belong to this disposable service.
 
 ```sh
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -e '.[test]' Django==5.2.16 mysql-connector-python==8.4.0 djangorestframework==3.15.2
-docker compose up -d --wait
-export DTA_HOST=127.0.0.1 DTA_PORT=3307 DTA_DATABASE=pilot_catalog
+docker compose up -d --wait mysql
+docker compose exec mysql mysql -uroot -plocal-test -e \
+  'CREATE DATABASE pilot_catalog CHARACTER SET utf8mb4'
+export DTA_HOST=127.0.0.1 DTA_PORT=33307 DTA_DATABASE=pilot_catalog
 export DTA_USER=root DTA_PASSWORD=local-test
 export DTA_ADMIN_USER=root DTA_ADMIN_PASSWORD=local-test
 export DJANGO_SETTINGS_MODULE=example_project.settings
 python -m example_project.pilot
 ```
+
+On Debian/Ubuntu, install the client headers used by the optional `mysqlclient` test dependency with `sudo apt-get install default-libmysqlclient-dev pkg-config`; on Fedora, use `sudo dnf install mysql-devel pkgconf-pkg-config`. The connector used by this quickstart is pure Python, but the test extra also exercises the native Django MySQL backend.
 
 The pilot creates two tenants and an editor for each. It writes order 42 to each tenant store, requests both orders concurrently, checks a denied request, verifies migrations, then disables one tenant. Run it against a fresh example catalog. The current recorded pilot uses a disposable MySQL server; other engine-specific runs and version combinations must be validated before being advertised as tested.
 
