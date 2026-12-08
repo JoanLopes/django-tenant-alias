@@ -8,6 +8,8 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connections
 
+from tests.backend_helpers import backend
+
 
 def test_unknown_vendor_fails_before_alias_publication(monkeypatch):
     import django_tenant_alias.registry as registry
@@ -97,15 +99,17 @@ def test_sqlite_admin_and_runtime_catalogs_must_share_directory(tmp_path):
 
 
 @pytest.mark.skipif(
-    "sqlite" not in settings.DATABASES["default"]["ENGINE"],
+    backend() != "sqlite",
     reason="SQLite catalog wiring regression",
 )
 def test_sqlite_create_tenant_rejects_admin_catalog_in_other_directory(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, manage
 ):
     from django.core.management import call_command
+
     from django_tenant_alias.models import Tenant
 
+    manage("migrate", "--noinput")
     admin_alias = "miswired_admin"
     admin_catalog = tmp_path / "admin" / "catalog.sqlite3"
     admin_catalog.parent.mkdir()
@@ -114,7 +118,9 @@ def test_sqlite_create_tenant_rejects_admin_catalog_in_other_directory(
     admin_config["NAME"] = str(admin_catalog)
     snapshot = connections.settings
     connections.settings = {**snapshot, admin_alias: admin_config}
-    monkeypatch.setattr(settings, "TENANT_ALIAS_ADMIN_ALIAS", admin_alias)
+    monkeypatch.setattr(
+        settings, "TENANT_ALIAS_ADMIN_ALIAS", admin_alias, raising=False
+    )
     name = "wrong_catalog_" + uuid4().hex[:8]
     try:
         with pytest.raises(ImproperlyConfigured, match="same directory"):
