@@ -20,10 +20,10 @@ The historical MySQL pilot passed 23 tests on isolated MySQL 8.0.44. The current
 
 | Backend and versions | Result |
 | --- | ---: |
-| MySQL 8.0.44 / Connector-Python 8.4.0 | 25 passed, 4 skipped |
-| MariaDB 11.4.7 / mysqlclient 2.3.2 | 25 passed, 4 skipped |
-| PostgreSQL 16.15 / psycopg 3.3.9 | 27 passed, 2 skipped |
-| SQLite 3.53.1 | 23 passed, 6 skipped |
+| MySQL 8.0.44 / Connector-Python 8.4.0 | 31 passed, 5 skipped |
+| MariaDB 11.4.7 / mysqlclient 2.3.2 | 31 passed, 5 skipped |
+| PostgreSQL 16.15 / psycopg 3.3.9 | 33 passed, 3 skipped |
+| SQLite 3.53.1 | 30 passed, 6 skipped |
 
 All four example pilots completed isolation, authorization, migration and disabled-tenant checks. Run SQLite with `DTA_BACKEND=sqlite python -m pytest`; server runs select `mysql`, `mariadb` or `postgresql` and require the matching disposable Compose service and credentials. The `dbshell` tests additionally require the native `mysql`, `psql` and `sqlite3` CLIs on `PATH`.
 

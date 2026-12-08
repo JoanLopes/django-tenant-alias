@@ -95,7 +95,7 @@ Provisioning reserves the UUID, creates the physical database and ownership mark
 
 After a failed or interrupted creation, run `create_tenant NAME --resume`. If storage exists but its origin is uncertain, the command stops for operator reconciliation and preserves it. Review partially applied DDL or schema/file state before retrying a migration that failed mid-operation. Fleet migrations serialize administrative coordination for the selected engine, migrate the catalog first, then report results for each ready tenant. A tenant failure results in a nonzero exit code after the remaining tenants are processed. Credential rotation requires restarting workers.
 
-Engine-specific provisioning lives in `django_tenant_alias.adapters`: `get_adapter()` selects the adapter from Django's connection vendor, while each adapter owns connection settings, storage creation/existence checks, and the fleet migration lock. The registry and lifecycle modules retain alias snapshots and ownership markers around that contract.
+Engine-specific provisioning lives in [`django_tenant_alias.adapters`](src/django_tenant_alias/adapters/__init__.py): [`get_adapter()` selects the adapter](src/django_tenant_alias/adapters/__init__.py#L8-L16) from Django's connection vendor, while each adapter owns connection settings, storage creation/existence checks, and the fleet migration lock. The [`registry`](src/django_tenant_alias/registry.py#L14-L64) and [`lifecycle`](src/django_tenant_alias/lifecycle.py#L50-L72) modules retain alias snapshots and ownership markers around that contract.
 
 ## Verify a build
 
@@ -122,6 +122,6 @@ DTA_BACKEND=postgresql DTA_HOST=127.0.0.1 DTA_PORT=55432 \
 
 Recorded matrix results use Django 5.2.16; exact engine and driver versions are listed in the [pilot report](docs/pilot.md). The commands above target the disposable Compose services; repeat them when changing versions.
 
-The final matrix recorded 25 passed and 4 skipped for MySQL and MariaDB, 27 passed and 2 skipped for PostgreSQL, and 23 passed and 6 skipped for SQLite. The `dbshell` tests require native `mysql`, `psql` and `sqlite3` command-line clients on `PATH` in addition to the Python drivers.
+The final matrix recorded 31 passed and 5 skipped for MySQL and MariaDB, 33 passed and 3 skipped for PostgreSQL, and 30 passed and 6 skipped for SQLite. The `dbshell` tests require native `mysql`, `psql` and `sqlite3` command-line clients on `PATH` in addition to the Python drivers.
 
 The workflow is available for manual dispatch; validate changes locally before considering it. The [pilot report](docs/pilot.md) records local results and release guidance.
