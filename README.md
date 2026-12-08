@@ -4,6 +4,19 @@ Route Django ORM queries to dedicated tenant storage. The supported design cover
 
 Development version `0.1.0.dev0`. The local integration pilot uses Python 3.12, Django 5.2.16, MySQL 8.0.44, MySQL Connector/Python 8.4.0 and Django REST Framework 3.15.2.
 
+## Install from a checkout
+
+Create a virtual environment, then install the package with the extra for the database backend you use:
+
+| Database | Install command |
+| --- | --- |
+| SQLite | `python -m pip install -e .` |
+| MySQL | `python -m pip install -e '.[mysql]'` |
+| MariaDB | `python -m pip install -e '.[mariadb]'` |
+| PostgreSQL | `python -m pip install -e '.[postgresql]'` |
+
+Add `.[drf]` when using Django REST Framework. Use `.[test]` to install all drivers and test tooling.
+
 ## Try the two-tenant example
 
 From a source checkout, with Python 3.12, Docker Compose and the native MySQL client development package installed, run the following commands. The MySQL service is exposed on loopback port 33307. The credentials below belong to this disposable service.
