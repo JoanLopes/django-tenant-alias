@@ -51,7 +51,7 @@ def prepare_storage(tenant, alias):
     name = tenant.storage_name
     admin = connections[admin_source()]
     adapter = get_adapter(admin)
-    adapter.validate_storage_location(admin, connections[alias])
+    adapter.validate_storage_location(admin, connections[shared_alias()])
     exists = adapter.storage_exists(admin, name)
     if exists and not tenant.storage_created:
         raise CommandError(

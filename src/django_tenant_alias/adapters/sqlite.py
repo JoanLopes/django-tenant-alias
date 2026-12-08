@@ -2,7 +2,6 @@ import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-from urllib.parse import unquote, urlparse
 
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import CommandError
@@ -12,35 +11,35 @@ from .base import StorageAdapter, lock_name, validate_storage_name
 
 class SQLiteAdapter(StorageAdapter):
     def validate_storage_location(self, source, destination):
-        if (
-            self._path(source.settings_dict, "dta_probe").parent
-            != self._path(destination.settings_dict, "dta_probe").parent
+        if self._catalog_directory(source.settings_dict) != self._catalog_directory(
+            destination.settings_dict
         ):
             raise ImproperlyConfigured(
                 "SQLite administrative and runtime catalogs must use the same directory"
             )
 
-    def _path(self, config, storage):
+    def _catalog_directory(self, config):
         catalog = os.fspath(config["NAME"])
-        if catalog.startswith("file:"):
-            catalog = unquote(urlparse(catalog).path)
         if catalog == ":memory:" or not Path(catalog).is_absolute():
             raise ImproperlyConfigured(
                 "SQLite tenant catalogs must use an absolute file path"
             )
-        return Path(catalog).resolve().parent / f"{storage}.sqlite3"
+        return Path(catalog).resolve().parent
+
+    def _storage_path(self, config, storage):
+        return self._catalog_directory(config) / f"{storage}.sqlite3"
 
     def connection_settings(self, config, storage):
         validate_storage_name(storage, "SQLite")
-        config["NAME"] = f"{self._path(config, storage).as_uri()}?mode=rw"
+        config["NAME"] = f"{self._storage_path(config, storage).as_uri()}?mode=rw"
         config["OPTIONS"] = dict(config.get("OPTIONS", {}), uri=True)
         return config
 
     def storage_exists(self, connection, storage):
-        return self._path(connection.settings_dict, storage).exists()
+        return self._storage_path(connection.settings_dict, storage).exists()
 
     def create_storage(self, connection, storage):
-        path = self._path(connection.settings_dict, storage)
+        path = self._storage_path(connection.settings_dict, storage)
         try:
             descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
             os.close(descriptor)
