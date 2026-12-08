@@ -1,11 +1,12 @@
 import re
 from copy import deepcopy
-from pathlib import Path
 from threading import Lock
 from uuid import UUID
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connections
+
+from .adapters import get_adapter
 
 _lock = Lock()
 _owners = {}
@@ -27,6 +28,7 @@ def register_database(
         config = deepcopy(snapshot[source])
         config.setdefault("OPTIONS", {})
         backend = connections[source]
+        adapter = get_adapter(backend)
         vendor = backend.vendor
         conflicting = set(config["OPTIONS"]) & {
             "database",
@@ -44,38 +46,12 @@ def register_database(
             raise ImproperlyConfigured(
                 f"Tenant connection options can override the destination: {sorted(conflicting)}"
             )
-        destination = storage
-        if vendor == "sqlite":
-            if not re.fullmatch(r"dta_[0-9a-f]{32}", storage):
-                raise ImproperlyConfigured(
-                    "SQLite tenant storage identifier is invalid"
-                )
-            catalog_path = config["NAME"]
-            if catalog_path == ":memory:" or not Path(catalog_path).is_absolute():
-                raise ImproperlyConfigured(
-                    "SQLite tenant catalogs must use an absolute file path"
-                )
-            file_path = Path(catalog_path).resolve().parent / f"{storage}.sqlite3"
-            destination = f"{file_path.as_uri()}?mode=rw"
-            config["OPTIONS"] = dict(config.get("OPTIONS", {}), uri=True)
-        if vendor == "postgresql":
-            destination = config["NAME"]
-            if not re.fullmatch(r"dta_[0-9a-f]{32}", storage):
-                raise ImproperlyConfigured(
-                    "PostgreSQL tenant schema identifier is invalid"
-                )
-            options = config["OPTIONS"].get("options", "")
-            if not isinstance(options, str):
-                raise ImproperlyConfigured(
-                    "PostgreSQL OPTIONS['options'] must be a string"
-                )
-            trailing_backslashes = len(options) - len(options.rstrip("\\"))
-            if trailing_backslashes % 2:
-                raise ImproperlyConfigured(
-                    "PostgreSQL OPTIONS['options'] cannot end in an unpaired backslash"
-                )
-            config["OPTIONS"]["options"] = f"{options} -c search_path={storage}"
-        config.update(NAME=destination, ATOMIC_REQUESTS=False, CONN_MAX_AGE=0)
+        if vendor in {"sqlite", "postgresql"} and not re.fullmatch(
+            r"dta_[0-9a-f]{32}", storage
+        ):
+            raise ImproperlyConfigured(f"Invalid {vendor} tenant storage identifier")
+        config = adapter.connection_settings(config, storage)
+        config.update(ATOMIC_REQUESTS=False, CONN_MAX_AGE=0)
         # Keep Django's normalized connection settings complete for the handler.
         config.setdefault("AUTOCOMMIT", True)
         config.setdefault("ATOMIC_REQUESTS", False)

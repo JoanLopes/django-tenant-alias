@@ -1,8 +1,5 @@
 import os
-import sqlite3
 from contextlib import contextmanager
-from hashlib import sha256
-from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -10,6 +7,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connections, transaction
 
+from .adapters import get_adapter
 from .conf import hook, shared_alias
 from .models import Tenant
 from .registry import register_database
@@ -45,92 +43,21 @@ def management_alias(tenant):
 def management_lock():
     source = connections[admin_source()]
     catalog_name = os.fspath(connections[shared_alias()].settings_dict["NAME"])
-    lock_name = sha256(("django-tenant-alias:" + catalog_name).encode()).hexdigest()
-    if source.vendor == "sqlite":
-        lock_path = Path(catalog_name).resolve().parent / f".{lock_name}.lock.sqlite3"
-        with sqlite3.connect(lock_path, timeout=30) as lock_db:
-            lock_db.execute("PRAGMA busy_timeout = 30000")
-            lock_db.execute(
-                "CREATE TABLE IF NOT EXISTS tenant_management_lock (id INTEGER PRIMARY KEY)"
-            )
-            lock_db.execute("BEGIN EXCLUSIVE")
-            try:
-                yield
-            finally:
-                lock_db.rollback()
-        return
-    if source.vendor == "postgresql":
-        lock_id = int(lock_name[:16], 16) - (1 << 63)
-        with source.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_lock(%s)", [lock_id])
-            try:
-                yield
-            finally:
-                cursor.execute("SELECT pg_advisory_unlock(%s)", [lock_id])
-        return
-    if source.vendor != "mysql":
-        raise ImproperlyConfigured(
-            f"Unsupported tenant database vendor: {source.vendor}"
-        )
-    with source.cursor() as cursor:
-        cursor.execute("SELECT GET_LOCK(%s, 30)", [lock_name])
-        if cursor.fetchone()[0] != 1:
-            raise CommandError("Timed out waiting for the tenant management lock")
-        try:
-            yield
-        finally:
-            cursor.execute("SELECT RELEASE_LOCK(%s)", [lock_name])
-            cursor.fetchone()
+    with get_adapter(source).migration_lock(source, catalog_name):
+        yield
 
 
 def prepare_storage(tenant, alias):
     name = tenant.storage_name
     admin = connections[admin_source()]
-    if admin.vendor == "sqlite":
-        path = (
-            Path(os.fspath(connections[shared_alias()].settings_dict["NAME"]))
-            .resolve()
-            .parent
-            / f"{name}.sqlite3"
-        )
-        exists = path.exists()
-        if exists and not tenant.storage_created:
-            raise CommandError(
-                f"Verify ownership of existing storage {path} before resuming"
-            )
-        if not exists and tenant.storage_created:
-            raise CommandError(f"Previously provisioned storage {path} is missing")
-        if not exists:
-            try:
-                descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-                os.close(descriptor)
-            except FileExistsError as exc:
-                raise CommandError(
-                    f"Storage {path} was concurrently reserved; ownership is uncertain"
-                ) from exc
-    elif admin.vendor in {"postgresql", "mysql"}:
-        with admin.cursor() as cursor:
-            cursor.execute(
-                "SELECT 1 FROM information_schema.schemata WHERE schema_name = %s",
-                [name],
-            )
-            exists = cursor.fetchone() is not None
-            if exists and not tenant.storage_created:
-                raise CommandError(
-                    f"Verify ownership of existing database {name} before resuming"
-                )
-            if not exists and tenant.storage_created:
-                raise CommandError(f"Previously provisioned database {name} is missing")
-            if not exists:
-                quoted = admin.ops.quote_name(name)
-                if admin.vendor == "postgresql":
-                    cursor.execute(f"CREATE SCHEMA {quoted}")
-                else:
-                    cursor.execute(f"CREATE DATABASE {quoted} CHARACTER SET utf8mb4")
-    else:
-        raise ImproperlyConfigured(
-            f"Unsupported tenant database vendor: {admin.vendor}"
-        )
+    adapter = get_adapter(admin)
+    exists = adapter.storage_exists(admin, name)
+    if exists and not tenant.storage_created:
+        raise CommandError(f"Verify ownership of existing storage {name} before resuming")
+    if not exists and tenant.storage_created:
+        raise CommandError(f"Previously provisioned storage {name} is missing")
+    if not exists:
+        adapter.create_storage(admin, name)
 
     with connections[alias].cursor() as cursor:
         if not exists:

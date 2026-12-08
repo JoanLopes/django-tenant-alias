@@ -95,6 +95,8 @@ Provisioning reserves the UUID, creates the physical database and ownership mark
 
 After a failed or interrupted creation, run `create_tenant NAME --resume`. If storage exists but its origin is uncertain, the command stops for operator reconciliation and preserves it. Review partially applied DDL or schema/file state before retrying a migration that failed mid-operation. Fleet migrations serialize administrative coordination for the selected engine, migrate the catalog first, then report results for each ready tenant. A tenant failure results in a nonzero exit code after the remaining tenants are processed. Credential rotation requires restarting workers.
 
+Engine-specific provisioning lives in `django_tenant_alias.adapters`: `get_adapter()` selects the adapter from Django's connection vendor, while each adapter owns connection settings, storage creation/existence checks, and the fleet migration lock. The registry and lifecycle modules retain alias snapshots and ownership markers around that contract.
+
 ## Verify a build
 
 ```sh
