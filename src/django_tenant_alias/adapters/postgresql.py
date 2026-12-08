@@ -1,13 +1,13 @@
 from contextlib import contextmanager
-from hashlib import sha256
 
 from django.core.exceptions import ImproperlyConfigured
 
-from .base import StorageAdapter
+from .base import StorageAdapter, lock_name, validate_storage_name
 
 
 class PostgreSQLAdapter(StorageAdapter):
     def connection_settings(self, config, storage):
+        validate_storage_name(storage, "PostgreSQL")
         options = config["OPTIONS"].get("options", "")
         if not isinstance(options, str):
             raise ImproperlyConfigured("PostgreSQL OPTIONS['options'] must be a string")
@@ -32,10 +32,7 @@ class PostgreSQLAdapter(StorageAdapter):
 
     @contextmanager
     def migration_lock(self, connection, catalog_name):
-        lock_name = sha256(
-            ("django-tenant-alias:" + catalog_name).encode()
-        ).hexdigest()
-        lock_id = int(lock_name[:16], 16) - (1 << 63)
+        lock_id = int(lock_name(catalog_name)[:16], 16) - (1 << 63)
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_lock(%s)", [lock_id])
             try:

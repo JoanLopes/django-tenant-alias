@@ -1,9 +1,9 @@
 from contextlib import contextmanager
-from hashlib import sha256
 
 from django.core.management.base import CommandError
 
 from .base import StorageAdapter
+from .base import lock_name as make_lock_name
 
 
 class MySQLAdapter(StorageAdapter):
@@ -26,9 +26,7 @@ class MySQLAdapter(StorageAdapter):
 
     @contextmanager
     def migration_lock(self, connection, catalog_name):
-        lock_name = sha256(
-            ("django-tenant-alias:" + catalog_name).encode()
-        ).hexdigest()
+        lock_name = make_lock_name(catalog_name)
         with connection.cursor() as cursor:
             cursor.execute("SELECT GET_LOCK(%s, 30)", [lock_name])
             if cursor.fetchone()[0] != 1:

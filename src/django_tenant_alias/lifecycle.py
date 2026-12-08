@@ -51,9 +51,12 @@ def prepare_storage(tenant, alias):
     name = tenant.storage_name
     admin = connections[admin_source()]
     adapter = get_adapter(admin)
+    adapter.validate_storage_location(admin, connections[alias])
     exists = adapter.storage_exists(admin, name)
     if exists and not tenant.storage_created:
-        raise CommandError(f"Verify ownership of existing storage {name} before resuming")
+        raise CommandError(
+            f"Verify ownership of existing storage {name} before resuming"
+        )
     if not exists and tenant.storage_created:
         raise CommandError(f"Previously provisioned storage {name} is missing")
     if not exists:

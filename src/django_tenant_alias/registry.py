@@ -1,4 +1,3 @@
-import re
 from copy import deepcopy
 from threading import Lock
 from uuid import UUID
@@ -29,7 +28,6 @@ def register_database(
         config.setdefault("OPTIONS", {})
         backend = connections[source]
         adapter = get_adapter(backend)
-        vendor = backend.vendor
         conflicting = set(config["OPTIONS"]) & {
             "database",
             "dbname",
@@ -46,10 +44,6 @@ def register_database(
             raise ImproperlyConfigured(
                 f"Tenant connection options can override the destination: {sorted(conflicting)}"
             )
-        if vendor in {"sqlite", "postgresql"} and not re.fullmatch(
-            r"dta_[0-9a-f]{32}", storage
-        ):
-            raise ImproperlyConfigured(f"Invalid {vendor} tenant storage identifier")
         config = adapter.connection_settings(config, storage)
         config.update(ATOMIC_REQUESTS=False, CONN_MAX_AGE=0)
         # Keep Django's normalized connection settings complete for the handler.
